@@ -1,0 +1,6 @@
+LICENSE.txt
+terraform-provider-aws_v6.34.0_x5.exe
+.terraform.lock.hcl
+.terraform/
+.terraform.tfstate.lock.info
+terraform.tfstate

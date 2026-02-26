@@ -1,0 +1,109 @@
+---
+# MySQL Backend Server
+- name: Database Server Process
+  hosts: 3-tier-DB-server
+  become: yes
+
+  vars:
+    database_package: mariadb105-server
+    database_service: mariadb
+
+  tasks:
+    - name: Install MariaDB Server
+      ansible.builtin.dnf:
+        name: "{{ database_package }}"
+        state: present
+
+    - name: Start and enable MariaDB service
+      ansible.builtin.systemd_service:
+        name: "{{ database_service }}"
+        state: started
+        enabled: true
+
+
+# Frontend PHP + Nginx Server
+- name: Frontend Server Process
+  hosts: 3-tier-Application-server
+  become: yes
+
+  vars:
+    nginx_package: nginx
+    nginx_service: nginx
+    php_pkgs:
+      - php
+      - php-fpm
+    php_service: php-fpm
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.dnf:
+        name: "{{ nginx_package }}"
+        state: present
+
+    - name: Start and enable Nginx
+      ansible.builtin.systemd_service:
+        name: "{{ nginx_service }}"
+        state: started
+        enabled: true
+
+    - name: Install PHP packages
+      ansible.builtin.dnf:
+        name: "{{ php_pkgs }}"
+        state: present
+
+    - name: Start and enable PHP-FPM
+      ansible.builtin.systemd_service:
+        name: "{{ php_service }}"
+        state: started
+        enabled: true
+
+    - name: Create PHP info page
+      ansible.builtin.copy:
+        dest: /usr/share/nginx/html/info.php
+        content: |
+          <?php
+            phpinfo();
+          ?>
+
+
+# Nginx Reverse Proxy Server
+- name: Proxy Server Process
+  hosts: 3-tier-proxy-server
+  become: yes
+
+  vars:
+    nginx_package: nginx
+    nginx_service: nginx
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.dnf:
+        name: "{{ nginx_package }}"
+        state: present
+
+    - name: Start and enable Nginx
+      ansible.builtin.systemd_service:
+        name: "{{ nginx_service }}"
+        state: started
+        enabled: true
+
+    - name: Configure reverse proxy
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/proxy.conf
+        content: |
+          server {
+            listen 80;
+            server_name localhost;
+
+            location / {
+              proxy_pass http://10.0.0.31; # Application Private server IP
+            }
+          }
+      notify:
+        - restart nginx
+
+  handlers:
+    - name: restart nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: restarted
